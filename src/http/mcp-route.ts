@@ -4,6 +4,7 @@ import type { ToolDefinition } from "../lib/register-tool.js";
 import type { ServeConfig } from "../config.js";
 import { runWithContext } from "./request-context.js";
 import type { RequestContext } from "../oauth/types.js";
+import { isBackendRequest } from "./backend-auth.js";
 
 const JSONRPC_METHOD_NOT_ALLOWED = {
   jsonrpc: "2.0" as const,
@@ -64,7 +65,11 @@ export function handleMcp(deps: McpRouteDeps): RequestHandler {
 
     await runWithContext(ctx, async () => {
       const server = deps.buildServer(deps.tools);
-      const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+      const transport = new StreamableHTTPServerTransport({
+        sessionIdGenerator: undefined,
+        // El backend (PHP) lee JSON simple, no eventos SSE.
+        enableJsonResponse: isBackendRequest(res),
+      });
       res.on("close", () => {
         void transport.close();
         void server.close();

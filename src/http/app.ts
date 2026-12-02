@@ -9,6 +9,7 @@ import { allTools } from "../tools/index.js";
 import { handleOAuthCallback } from "./oauth-callback.js";
 import { handleMcp } from "./mcp-route.js";
 import { handleHealthz, handleReadyz } from "./health.js";
+import { backendAuth, unlessBackend } from "./backend-auth.js";
 
 export interface BuildHttpAppDeps {
   config: ServeConfig;
@@ -83,7 +84,9 @@ export function buildHttpApp(deps: BuildHttpAppDeps): Express {
 
   // Everything below requires a valid bearer token.
   const resourceMetadataUrl = `${config.publicUrl}/.well-known/oauth-protected-resource`;
-  app.use(requireBearerAuth({ verifier: provider, requiredScopes: ["wasapi"], resourceMetadataUrl }));
+  // El backend entra con GRANT_EXCHANGE_SECRET, el secreto que ya comparte, y se salta el OAuth.
+  app.use("/mcp", backendAuth(config.grantExchangeSecret));
+  app.use(unlessBackend(requireBearerAuth({ verifier: provider, requiredScopes: ["wasapi"], resourceMetadataUrl })));
   app.all("/mcp", handleMcp({ buildServer, tools: allTools, config }));
 
   return app;

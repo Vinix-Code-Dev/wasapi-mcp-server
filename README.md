@@ -22,6 +22,7 @@ Servidor MCP para [Wasapi](https://wasapi.io). Gestiona tu cuenta de WhatsApp Bu
 - [Herramientas disponibles](#herramientas-disponibles)
 - [¿Cómo actualizo?](#cómo-actualizo)
 - [Solución de problemas](#solución-de-problemas)
+- [Uso desde el backend de Wasapi](#uso-desde-el-backend-de-wasapi)
 - [Privacidad](#privacidad)
 - [Limitaciones conocidas](#limitaciones-conocidas)
 
@@ -415,6 +416,27 @@ WASAPI_DEBUG=1 wasapi-mcp
 ```
 
 O agrega `"WASAPI_DEBUG": "1"` al bloque `env` de tu configuración MCP. Los logs salen por stderr.
+
+---
+
+## Uso desde el backend de Wasapi
+
+En modo HTTP (`serve`), el backend de Wasapi puede llamar a `/mcp` de servidor a servidor, sin pasar por OAuth. Usa el mismo `GRANT_EXCHANGE_SECRET` que ya comparten el servidor y el backend: no hay variables nuevas.
+
+Cada petición es un `POST /mcp` JSON-RPC 2.0, sin sesión (`tools/list` o `tools/call`), con estos encabezados:
+
+| Encabezado | Requerido | Valor |
+|---|---|---|
+| `X-Wasapi-Server-Secret` | Sí | El mismo valor de `GRANT_EXCHANGE_SECRET` |
+| `Authorization` | Sí | `Bearer <API key de Wasapi del usuario>` |
+| `X-Wasapi-User-Id` | Sí | ID numérico del usuario dueño de la llave |
+| `X-Wasapi-From-Id` | No | ID numérico de la línea por defecto |
+| `Accept` | Sí | `application/json, text/event-stream` |
+| `Content-Type` | Sí | `application/json` |
+
+La respuesta llega como JSON simple (`application/json`), no como eventos. Si el secreto no coincide, falta la llave o un ID no es numérico, recibes `401` con `{"jsonrpc":"2.0","error":{"code":-32001,"message":"No autenticado."},"id":null}`. Sin el encabezado del secreto, `/mcp` se comporta como siempre (OAuth).
+
+El servidor no fija argumentos de las herramientas: eso lo decide el backend.
 
 ---
 
